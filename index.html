@@ -9,6 +9,8 @@
     :root {
       --theme-gold: #e5a632;
       --theme-gold-hover: #d49624;
+      --confirm-gold: #f2ae1c;
+      --confirm-gold-hover: #df9c10;
       --stamp-green: #1fa855;
     }
 
@@ -241,6 +243,112 @@
       padding: 20px 0;
     }
 
+    /* ====== 兌換確認彈出對話框 ====== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.58);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 30px 24px 26px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      transform: scale(0.94);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-overlay.show .modal-box {
+      transform: scale(1);
+    }
+
+    .modal-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+    }
+
+    .modal-highlight {
+      font-size: 19px;
+      font-weight: 600;
+      color: #e5a632;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-desc {
+      font-size: 18px;
+      font-weight: 400;
+      color: #8c8c8c;
+      margin-bottom: 26px;
+      letter-spacing: 0.3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .modal-btn-cancel,
+    .modal-btn-confirm {
+      height: 46px;
+      border-radius: 9999px;
+      font-size: 19px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .modal-btn-cancel {
+      flex: 0.85;
+      background: #ffffff;
+      border: 1.2px solid #9ca3af;
+      color: #8c8c8c;
+      font-weight: 500;
+    }
+
+    .modal-btn-cancel:active {
+      background: #f3f4f6;
+      transform: scale(0.98);
+    }
+
+    .modal-btn-confirm {
+      flex: 1.3;
+      background: var(--confirm-gold);
+      border: none;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .modal-btn-confirm:hover {
+      background: var(--confirm-gold-hover);
+    }
+
+    .modal-btn-confirm:active {
+      transform: scale(0.98);
+    }
+
     .toast {
       position: fixed;
       bottom: 28px;
@@ -254,7 +362,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 999;
+      z-index: 1100;
     }
 
     .toast.show {
@@ -317,6 +425,19 @@
     <div class="ticket-scallop"></div>
   </div>
 
+  <!-- 兌換確認彈出對話框 -->
+  <div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-title" id="modalTitle">兌換確認</div>
+      <div class="modal-highlight" id="modalHighlight">請由店員操作</div>
+      <div class="modal-desc" id="modalDesc">一旦確認兌換將無法復原</div>
+      <div class="modal-actions">
+        <button class="modal-btn-cancel" id="modalCancelBtn" type="button">取消</button>
+        <button class="modal-btn-confirm" id="modalConfirmBtn" type="button">確認兌換</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">已複製序號</div>
 
   <script>
@@ -325,29 +446,45 @@
       TITLE: '酷聖石小杯經典冰淇淋+原味脆餅',
       EXPIRE_AT: '2026-12-31 23:59',
       BANNER_URL: 'https://i.meee.com.tw/koyOkAh.jpg',
-      STAMP_TEXT: '已兌換',        // 可改 '已核銷'
+      STAMP_TEXT: '已兌換',            // 可改 '已核銷'
       BTN_BEFORE: '點我兌換',
-      BTN_AFTER: '已兌換完成',     // 可改 '已核銷完成'
-      NEED_CONFIRM: false
+      BTN_AFTER: '已兌換完成',         // 可改 '已核銷完成'
+      MODAL_TITLE: '兌換確認',
+      MODAL_HIGHLIGHT: '請由店員操作',
+      MODAL_DESC: '一旦確認兌換將無法復原',
+      MODAL_CANCEL: '取消',
+      MODAL_CONFIRM: '確認兌換'
     };
     // ==================================
 
-    const couponCard    = document.getElementById('couponCard');
-    const couponTitleEl = document.getElementById('couponTitle');
-    const countdownEl   = document.getElementById('countdownText');
-    const expireDateEl  = document.getElementById('expireDateText');
-    const bannerImgEl   = document.getElementById('bannerImg');
-    const stampTextEl   = document.getElementById('stampText');
-    const codeTextEl    = document.getElementById('codeText');
-    const copyBtn       = document.getElementById('copyBtn');
-    const redeemBtn     = document.getElementById('redeemBtn');
-    const barcodeEl     = document.getElementById('barcode');
-    const toastEl       = document.getElementById('toast');
+    const couponCard      = document.getElementById('couponCard');
+    const couponTitleEl   = document.getElementById('couponTitle');
+    const countdownEl     = document.getElementById('countdownText');
+    const expireDateEl    = document.getElementById('expireDateText');
+    const bannerImgEl     = document.getElementById('bannerImg');
+    const stampTextEl     = document.getElementById('stampText');
+    const codeTextEl      = document.getElementById('codeText');
+    const copyBtn         = document.getElementById('copyBtn');
+    const redeemBtn       = document.getElementById('redeemBtn');
+    const barcodeEl       = document.getElementById('barcode');
+    const toastEl         = document.getElementById('toast');
 
-    couponTitleEl.textContent = CONFIG.TITLE;
-    expireDateEl.textContent = '至 ' + CONFIG.EXPIRE_AT + ' 到期';
-    bannerImgEl.src = CONFIG.BANNER_URL;
-    stampTextEl.textContent = CONFIG.STAMP_TEXT;
+    const confirmModal    = document.getElementById('confirmModal');
+    const modalTitleEl    = document.getElementById('modalTitle');
+    const modalHighEl     = document.getElementById('modalHighlight');
+    const modalDescEl     = document.getElementById('modalDesc');
+    const modalCancelBtn  = document.getElementById('modalCancelBtn');
+    const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+
+    couponTitleEl.textContent   = CONFIG.TITLE;
+    expireDateEl.textContent    = '至 ' + CONFIG.EXPIRE_AT + ' 到期';
+    bannerImgEl.src             = CONFIG.BANNER_URL;
+    stampTextEl.textContent     = CONFIG.STAMP_TEXT;
+    modalTitleEl.textContent    = CONFIG.MODAL_TITLE;
+    modalHighEl.textContent     = CONFIG.MODAL_HIGHLIGHT;
+    modalDescEl.textContent     = CONFIG.MODAL_DESC;
+    modalCancelBtn.textContent  = CONFIG.MODAL_CANCEL;
+    modalConfirmBtn.textContent = CONFIG.MODAL_CONFIRM;
 
     function parseLocalDate(str) {
       const m = str.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
@@ -369,7 +506,6 @@
     updateCountdown();
     setInterval(updateCountdown, 30000);
 
-    // 同時支援 ?code=XXX、?c=XXX、?XXX、#XXX
     function getSerialCode() {
       const params = new URLSearchParams(window.location.search);
       const byKey = (params.get('code') || params.get('c') || '').trim();
@@ -389,6 +525,14 @@
       toastEl.classList.add('show');
       clearTimeout(showToast._timer);
       showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function openConfirmModal() {
+      confirmModal.classList.add('show');
+    }
+
+    function closeConfirmModal() {
+      confirmModal.classList.remove('show');
     }
 
     function applyRedeemedUI() {
@@ -427,9 +571,21 @@
       }
     }
 
+    // 點「點我兌換」→ 彈出確認視窗
     redeemBtn.addEventListener('click', function () {
       if (!serialCode || redeemBtn.disabled) return;
-      if (CONFIG.NEED_CONFIRM && !confirm('確定要兌換核銷此序號嗎？')) return;
+      openConfirmModal();
+    });
+
+    // 確認視窗按鈕事件
+    modalCancelBtn.addEventListener('click', closeConfirmModal);
+
+    confirmModal.addEventListener('click', function (e) {
+      if (e.target === confirmModal) closeConfirmModal();
+    });
+
+    modalConfirmBtn.addEventListener('click', function () {
+      closeConfirmModal();
       applyRedeemedUI();
     });
 
@@ -443,11 +599,13 @@
       tapTimer = setTimeout(() => { tapCount = 0; }, 800);
       if (tapCount >= 3) {
         tapCount = 0;
+        closeConfirmModal();
         resetRedeemedUI();
         showToast('已重置為未兌換狀態');
       }
     });
 
+    // 複製序號
     copyBtn.addEventListener('click', function () {
       if (!serialCode) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
