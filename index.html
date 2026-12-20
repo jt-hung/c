@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>兌換券</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    :root {
+      --theme-gold: #e5a632;
+      --theme-gold-hover: #d49624;
+      --stamp-green: #1fa855;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--theme-gold);
+      color: #1f2937;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px 16px 28px;
+    }
+
+    .ticket-wrap {
+      width: 100%;
+      max-width: 420px;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.08));
+    }
+
+    .ticket-card {
+      background: #ffffff;
+      border-radius: 16px 16px 0 0;
+      overflow: hidden;
+    }
+
+    .ticket-header {
+      padding: 24px 22px 12px;
+      text-align: left;
+    }
+
+    .coupon-title {
+      font-size: 21px;
+      font-weight: 700;
+      color: #1f2937;
+      line-height: 1.38;
+      margin-bottom: 10px;
+      letter-spacing: 0.3px;
+    }
+
+    .expiry-info {
+      font-size: 14.5px;
+      color: #6b7280;
+      line-height: 1.7;
+    }
+
+    .banner-section {
+      padding: 10px 22px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .banner-img {
+      width: 80%;
+      max-width: 285px;
+      height: auto;
+      border-radius: 6px;
+      display: block;
+      object-fit: cover;
+    }
+
+    .ticket-divider {
+      position: relative;
+      height: 26px;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticket-divider::before,
+    .ticket-divider::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      background-color: var(--theme-gold);
+      border-radius: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+    }
+
+    .ticket-divider::before { left: -12px; }
+    .ticket-divider::after  { right: -12px; }
+
+    .divider-line {
+      width: 100%;
+      border: none;
+      border-top: 1.5px dashed #e5e7eb;
+    }
+
+    .redeem-section {
+      padding: 8px 22px 26px;
+      text-align: center;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 500;
+      color: #6b7280;
+      margin-bottom: 18px;
+      letter-spacing: 0.8px;
+      user-select: none;
+    }
+
+    .barcode-wrapper {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 106px;
+      margin-bottom: 24px;
+      padding: 0 4px;
+    }
+
+    #barcode {
+      width: 100%;
+      max-width: 340px;
+      height: 92px;
+      transition: opacity 0.3s ease;
+    }
+
+    .is-redeemed #barcode {
+      opacity: 0.22;
+    }
+
+    .stamp {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 132px;
+      height: 132px;
+      transform: translate(-50%, -50%) rotate(-10deg) scale(1.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .is-redeemed .stamp {
+      opacity: 1;
+      transform: translate(-50%, -50%) rotate(-10deg) scale(1);
+    }
+
+    .code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #f3f4f6;
+      border-radius: 9999px;
+      padding: 14px 18px 14px 22px;
+      margin-bottom: 16px;
+    }
+
+    .code-text {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 19px;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: 0.8px;
+      word-break: break-all;
+      text-align: left;
+    }
+
+    .copy-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #6b7280;
+      padding: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      flex-shrink: 0;
+      margin-left: 8px;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: #111827;
+      background-color: rgba(0, 0, 0, 0.05);
+    }
+
+    .redeem-btn {
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: 9999px;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+      background-color: var(--theme-gold);
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+
+    .redeem-btn:hover:not(:disabled) {
+      background-color: var(--theme-gold-hover);
+    }
+
+    .redeem-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .redeem-btn:disabled,
+    .is-redeemed .redeem-btn {
+      background-color: #a3a3a3;
+      cursor: not-allowed;
+    }
+
+    .ticket-scallop {
+      width: 100%;
+      height: 10px;
+      background-image: radial-gradient(circle at 12px 10px, transparent 6.8px, #ffffff 7.3px);
+      background-size: 24px 10px;
+      background-repeat: repeat-x;
+    }
+
+    .empty-msg {
+      color: #9ca3af;
+      font-size: 15px;
+      padding: 20px 0;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(17, 24, 39, 0.9);
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: 9999px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ticket-wrap">
+    <div class="ticket-card" id="couponCard">
+      <div class="ticket-header">
+        <div class="coupon-title" id="couponTitle">酷聖石小杯經典冰淇淋+原味脆餅</div>
+        <div class="expiry-info">
+          <div id="countdownText">使用期限：計算中...</div>
+          <div id="expireDateText">至 2026-12-31 23:59 到期</div>
+        </div>
+      </div>
+
+      <div class="banner-section">
+        <img id="bannerImg" class="banner-img" src="" alt="兌換券圖片" />
+      </div>
+
+      <div class="ticket-divider">
+        <hr class="divider-line" />
+      </div>
+
+      <div class="redeem-section">
+        <div class="section-title">您的序號</div>
+
+        <div class="barcode-wrapper">
+          <svg id="barcode"></svg>
+
+          <svg class="stamp" viewBox="0 0 180 180" aria-hidden="true">
+            <circle cx="90" cy="90" r="84" fill="rgba(255, 255, 255, 0.78)" stroke="#1fa855" stroke-width="3.5" />
+            <circle cx="90" cy="90" r="75" fill="none" stroke="#1fa855" stroke-width="2" stroke-dasharray="6 5" />
+            <text x="90" y="54" text-anchor="middle" fill="#1fa855" font-size="14" letter-spacing="4">★★★</text>
+            <line x1="28" y1="64" x2="152" y2="64" stroke="#1fa855" stroke-width="2.2" />
+            <text id="stampText" x="90" y="101" text-anchor="middle" fill="#1fa855" font-size="30" font-weight="800" letter-spacing="4">已兌換</text>
+            <line x1="28" y1="116" x2="152" y2="116" stroke="#1fa855" stroke-width="2.2" />
+            <text x="90" y="138" text-anchor="middle" fill="#1fa855" font-size="14" letter-spacing="4">★★★</text>
+          </svg>
+        </div>
+
+        <div class="code-box">
+          <span class="code-text" id="codeText">--</span>
+          <button class="copy-btn" id="copyBtn" type="button" title="複製序號" aria-label="複製序號">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+        </div>
+
+        <button class="redeem-btn" id="redeemBtn" type="button">點我兌換</button>
+      </div>
+    </div>
+
+    <div class="ticket-scallop"></div>
+  </div>
+
+  <div class="toast" id="toast">已複製序號</div>
+
+  <script>
+    // ====== 只要改這裡就能客製化 ======
+    const CONFIG = {
+      TITLE: '酷聖石小杯經典冰淇淋+原味脆餅',
+      EXPIRE_AT: '2026-12-31 23:59',
+      BANNER_URL: 'https://i.meee.com.tw/koyOkAh.jpg',
+      STAMP_TEXT: '已兌換',        // 可改 '已核銷'
+      BTN_BEFORE: '點我兌換',
+      BTN_AFTER: '已兌換完成',     // 可改 '已核銷完成'
+      NEED_CONFIRM: false
+    };
+    // ==================================
+
+    const couponCard    = document.getElementById('couponCard');
+    const couponTitleEl = document.getElementById('couponTitle');
+    const countdownEl   = document.getElementById('countdownText');
+    const expireDateEl  = document.getElementById('expireDateText');
+    const bannerImgEl   = document.getElementById('bannerImg');
+    const stampTextEl   = document.getElementById('stampText');
+    const codeTextEl    = document.getElementById('codeText');
+    const copyBtn       = document.getElementById('copyBtn');
+    const redeemBtn     = document.getElementById('redeemBtn');
+    const barcodeEl     = document.getElementById('barcode');
+    const toastEl       = document.getElementById('toast');
+
+    couponTitleEl.textContent = CONFIG.TITLE;
+    expireDateEl.textContent = '至 ' + CONFIG.EXPIRE_AT + ' 到期';
+    bannerImgEl.src = CONFIG.BANNER_URL;
+    stampTextEl.textContent = CONFIG.STAMP_TEXT;
+
+    function parseLocalDate(str) {
+      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+      if (!m) return null;
+      return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0);
+    }
+
+    function updateCountdown() {
+      const target = parseLocalDate(CONFIG.EXPIRE_AT);
+      if (!target) { countdownEl.textContent = ''; return; }
+      const diffMs = target.getTime() - Date.now();
+      if (diffMs <= 0) { countdownEl.textContent = '使用期限：已到期'; return; }
+      const totalMin = Math.floor(diffMs / 60000);
+      const days  = Math.floor(totalMin / 1440);
+      const hours = Math.floor((totalMin % 1440) / 60);
+      const mins  = totalMin % 60;
+      countdownEl.textContent = '使用期限：剩 ' + days + ' 天 ' + hours + ' 小時 ' + mins + ' 分';
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 30000);
+
+    // 同時支援 ?code=XXX、?c=XXX、?XXX、#XXX
+    function getSerialCode() {
+      const params = new URLSearchParams(window.location.search);
+      const byKey = (params.get('code') || params.get('c') || '').trim();
+      if (byKey) return byKey;
+
+      for (const [k, v] of params.entries()) {
+        if (v === '' && k.trim() !== '') return k.trim();
+      }
+
+      return decodeURIComponent((window.location.hash || '').replace(/^#/, '')).trim();
+    }
+
+    const serialCode = getSerialCode();
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function applyRedeemedUI() {
+      couponCard.classList.add('is-redeemed');
+      redeemBtn.textContent = CONFIG.BTN_AFTER;
+      redeemBtn.disabled = true;
+    }
+
+    function resetRedeemedUI() {
+      couponCard.classList.remove('is-redeemed');
+      redeemBtn.textContent = CONFIG.BTN_BEFORE;
+      redeemBtn.disabled = false;
+    }
+
+    if (!serialCode) {
+      codeTextEl.textContent = '未提供序號';
+      barcodeEl.outerHTML = '<div class="empty-msg">請在網址後方加上 ?序號</div>';
+      redeemBtn.disabled = true;
+      redeemBtn.textContent = '無法兌換';
+      copyBtn.style.display = 'none';
+    } else {
+      codeTextEl.textContent = serialCode;
+      redeemBtn.textContent = CONFIG.BTN_BEFORE;
+
+      try {
+        JsBarcode('#barcode', serialCode, {
+          format: 'CODE128',
+          lineColor: '#000000',
+          width: 2.1,
+          height: 92,
+          displayValue: false,
+          margin: 0
+        });
+      } catch (err) {
+        console.error('條碼產生失敗:', err);
+      }
+    }
+
+    redeemBtn.addEventListener('click', function () {
+      if (!serialCode || redeemBtn.disabled) return;
+      if (CONFIG.NEED_CONFIRM && !confirm('確定要兌換核銷此序號嗎？')) return;
+      applyRedeemedUI();
+    });
+
+    // 連點「您的序號」3 下可免重整重置
+    const sectionTitleEl = document.querySelector('.section-title');
+    let tapCount = 0;
+    let tapTimer = null;
+    sectionTitleEl.addEventListener('click', function () {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 800);
+      if (tapCount >= 3) {
+        tapCount = 0;
+        resetRedeemedUI();
+        showToast('已重置為未兌換狀態');
+      }
+    });
+
+    copyBtn.addEventListener('click', function () {
+      if (!serialCode) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(serialCode)
+          .then(() => showToast('已複製序號'))
+          .catch(() => fallbackCopy(serialCode));
+      } else {
+        fallbackCopy(serialCode);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製序號');
+      } catch (e) {
+        showToast('請長按序號手動複製');
+      }
+      document.body.removeChild(ta);
+    }
+  </script>
+</body>
+</html>
